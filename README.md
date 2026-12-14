@@ -1,158 +1,276 @@
-# Nimbus Reverb / GreyCloud
+<p align="center">
+  <img src="vst/nimbus_logo_custom.svg" width="150" alt="Nimbus particle-cloud emblem">
+</p>
 
-Reverb granular estéreo em C++ que combina nuvens de grãos, difusão por all-pass e uma Feedback Delay Network (FDN) 4×4 modulada. **CloudGreyVerb** é o núcleo DSP compartilhado; **Nimbus** é o nome do plugin e de sua interface atual.
+# NIMBUS / GreyCloud
 
-O projeto está em **beta funcional**: o core, o plugin JUCE e as duas bancadas WebAssembly já estão implementados, mas ainda passam por validação auditiva, testes em hosts/DAWs e ajustes de desempenho para hardware embarcado.
+**Turn notes into clouds. Let space become an instrument.**
 
-> [Abrir o Nimbus no navegador — modo AudioWorklet ao vivo](https://ovelhaaa.github.io/GreyCloud/web_wasm/live.html)
+Nimbus is a stereo granular reverb and experimental spatial processor that combines overlapping grains, reverse playback, diffusion and a modulated Feedback Delay Network (FDN). It moves from intimate, almost invisible ambience to vast moving spaces, suspended harmonics and frozen soundscapes.
 
-## Estado atual
+GreyCloud is the development repository; Nimbus is the musical instrument and plugin; **CloudGreyVerb** is the portable C++17 DSP engine behind them.
 
-| Componente | Estado | O que está disponível |
-| --- | --- | --- |
-| Core C++ | Beta funcional | Processamento `float` 32-bit, FDN Hadamard 4×4, buffer externo, freeze suave e hard freeze, granular forward/reverse, shimmer, pre-delay, modulação, tone/damping e controle de energia no feedback |
-| Plugin Nimbus | Em desenvolvimento | JUCE 8, VST3, AU e Standalone configurados; interface própria, 10 presets, automação de parâmetros, estado do host, sync por BPM, modo HQ com oversampling 2x e troca de preset com fade/reset da cauda |
-| WebAssembly offline | Funcional | Importa áudio, renderiza pelo mesmo core C++, mostra telemetria e exporta WAV |
-| WebAssembly ao vivo | Funcional | AudioWorklet com arquivo ou microfone/interface, freeze momentâneo/latch, telemetria, presets locais, importação/exportação, Web MIDI e renderização para WAV |
-| STM32H5/H7 | Core pronto para integração | Perfis de CPU/memória e guia de I2S/DMA; este repositório ainda não inclui firmware, BSP ou driver de codec de uma placa específica |
-| Catálogo React | Funcional | Visualizador dos fontes e documentos do core; não é a interface de processamento de áudio |
+[![Plugin and DSP validation](https://github.com/ovelhaaa/GreyCloud/actions/workflows/build-vst.yml/badge.svg)](https://github.com/ovelhaaa/GreyCloud/actions/workflows/build-vst.yml)
+[![Web demo](https://github.com/ovelhaaa/GreyCloud/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ovelhaaa/GreyCloud/actions/workflows/deploy-pages.yml)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-555555)
+![JUCE](https://img.shields.io/badge/JUCE-8-e87524)
+![WebAssembly](https://img.shields.io/badge/audio-WebAssembly-654ff0)
 
-## Recursos implementados
+**[Play Nimbus in your browser](https://ovelhaaa.github.io/GreyCloud/web_wasm/live.html)** ·
+[Offline renderer](https://ovelhaaa.github.io/GreyCloud/web_wasm/index.html) ·
+[Plugin builds](https://github.com/ovelhaaa/GreyCloud/actions/workflows/build-vst.yml) ·
+[Core documentation](src/docs/CLOUD_GREY_VERB_CORE.md)
 
-- Motor granular estéreo com textura, varredura dos grãos e mistura forward/reverse.
-- FDN 4×4 com matriz Hadamard normalizada, quatro tempos/modulações decorrelacionados e um all-pass por linha.
-- Freeze suavizado e hard freeze.
-- Shimmer com razões de `-1 oitava`, `+5ª`, `+1 oitava`, `+1 oitava + 5ª` e `+2 oitavas`.
-- Pre-delay de até 200 ms, largura estéreo, filtros de damping/low damping e tilt de tonalidade.
-- Suavização de parâmetros, soft clipping, ducking e Safety Energy Guard contra feedback descontrolado.
-- Perfis de compilação para H5 de baixo consumo, H5 balanceado, H7 de alta qualidade e desktop.
-- Presets de fábrica: `SmallCloudRoom`, `BassAmbientWash`, `FrozenOrganPad`, `GreyholeDelayVerb`, `DarkLongCloud`, `GlitchSmear`, `AlwaysOnSubtle`, `BrightCloud` e `ShimmerCloud`; o plugin também inclui `ReverseSmear`.
+> **Development status:** functional DSP and plugin beta. Native plugin, live/offline WebAssembly and embedded-oriented core profiles are implemented. Further listening, DAW compatibility and physical microcontroller qualification remain necessary. No production-ready pedal firmware or installer is claimed.
 
-O core não aloca memória durante o processamento. A aplicação hospedeira fornece o buffer persistente na inicialização e é responsável por I/O, DMA, conversão de amostras e sincronização entre threads.
+---
 
-## Estrutura do repositório
+## A reverb that can become a sound source
 
-```text
-src/dsp/       Núcleo CloudGreyVerb, utilitários e testes C++
-src/docs/      Notas do core e guia de integração no STM32H5
-vst/           Plugin Nimbus em JUCE (VST3/AU/Standalone)
-web_wasm/      Interfaces offline e AudioWorklet + wrapper Emscripten
-src/           Catálogo React dos fontes e documentos
-.github/       Builds do plugin para Windows e deploy do GitHub Pages
+Nimbus is designed for guitar, bass, synthesizers and recorded audio. Instead of treating reverb as a static tail, it makes grain motion, feedback and spectral evolution part of the musical vocabulary.
+
+| Musical territory | What shapes the sound |
+| --- | --- |
+| **Intimate ambience** | Early energy, all-pass diffusion, stereo width and restrained feedback give a sense of space without obscuring the dry attack. |
+| **Granular clouds** | Overlapping stereo grains, Texture, Grain Scan and jitter transform the source into a moving wash. |
+| **Reverse bloom** | Continuous forward/reverse mixing brings backward textures into the diffuse tail. |
+| **Frozen soundscapes** | Smooth Freeze and Hard Freeze capture sustained material for playing over pads and drones. |
+| **Harmonic shimmer** | Selectable pitch ratios: -1 octave, +5th, +1 octave, +1 octave + 5th and +2 octaves. |
+| **Deep evolving spaces** | A modulated Hadamard feedback network, low cut, damping and tone tilt shape long, decorrelated tails. |
+
+Ducking, input/output gain, parameter smoothing and feedback protection help keep the dry instrument present while the wet field evolves.
+
+## Try it now — no plugin installation
+
+**[Open Nimbus Live](https://ovelhaaa.github.io/GreyCloud/web_wasm/live.html)**
+
+1. Start the audio engine and load a local audio file.
+2. Choose AlwaysOnSubtle, BrightCloud or GreyholeDelayVerb.
+3. Explore Mix, Size, Feedback and Texture, then try Reverse and Grain Scan.
+4. Hold or latch Freeze to capture a texture; reset the tail to start again.
+
+The live interface processes audio through the actual C++ DSP compiled to WebAssembly in an AudioWorklet. It supports file playback, microphone/instrument input, visual telemetry, local user presets, JSON import/export, Web MIDI mapping and WAV rendering.
+
+The separate [offline renderer](https://ovelhaaa.github.io/GreyCloud/web_wasm/index.html) processes complete files and provides a reproducible Freeze demonstration. Use headphones with live input to avoid acoustic feedback. Browser capture, AudioWorklet and MIDI support depend on the browser, secure context and permissions.
+
+[AudioWorklet guide](web_wasm/AUDIOWORKLET.md) · [Offline WASM guide](web_wasm/README_WASM.md)
+
+## Ten starting points for sound design
+
+| Factory preset | Character |
+| --- | --- |
+| AlwaysOnSubtle | Quiet, attached depth |
+| SmallCloudRoom | Compact, intimate cloud room |
+| BassAmbientWash | Warm, spacious bass-friendly ambience |
+| BrightCloud | Luminous, airy texture |
+| GreyholeDelayVerb | Expansive, moving delay/reverb |
+| DarkLongCloud | Deep cinematic decay |
+| ShimmerCloud | Harmonic trails |
+| FrozenOrganPad | Sustained, playable ambience |
+| GlitchSmear | Deliberately fragmented granular texture |
+| ReverseSmear | Backward bloom into diffuse space |
+
+The [factory voicing report](src/docs/MILESTONE_3_VOICING.md) and [musical retuning study](src/docs/MILESTONE_3_2_MUSICAL_RETUNING.md) document the intent and measured behavior of these presets. The catalogue includes ReverseSmear in the desktop plugin and core tests; exposed controls and preset availability can differ by host/profile.
+
+## Nimbus — native plugin
+
+The JUCE 8 plugin wraps the shared engine as **VST3, AU and Standalone** targets (AU on macOS). Its implementation includes:
+
+- Host parameter automation and persistent APVTS state.
+- Ten factory programs, Edited-state tracking and JSON import/export.
+- Host-tempo synchronization for Size and Pre-Delay.
+- Normal and 2× oversampled HQ processing, with fixed reported latency across HQ changes.
+- Wet fade-out / reset / fade-in on preset and HQ transitions, keeping the dry reference continuous.
+- Dedicated performance controls for Freeze, Hard Freeze, Texture, Reverse and Grain Scan.
+
+The transition design intentionally resets incompatible wet history instead of claiming seamless tail preservation across engine changes. See [realtime transition policy](src/docs/MILESTONE_4_REALTIME_TRANSITIONS.md) and [product UX / parameter contract](src/docs/MILESTONE_5_PRODUCT_UX.md).
+
+[Existing interface design mockup](src/assets/images/vst_interface_mockup_1782095388794.jpg) — design reference, not a verified screenshot of the current plugin.
+
+## Engineering the cloud
+
+### One DSP core, multiple hosts
+
+```mermaid
+flowchart TB
+    CORE["CloudGreyVerb · C++17"]
+    CORE --> DESK["Desktop Studio profile"]
+    CORE --> WEB["H5 Balanced + shimmer"]
+    CORE --> MCU["STM32H5 / H7 profiles"]
+    DESK --> JUCE["JUCE · VST3 / AU / Standalone"]
+    WEB --> WASM["WebAssembly"]
+    WASM --> LIVE["Live AudioWorklet"]
+    WASM --> OFF["Offline renderer"]
+    MCU -.-> BOARD["Future board integration / I2S DMA"]
 ```
 
-## Plugin Nimbus
+The core uses 32-bit floating-point processing and host-provided persistent memory. It does not allocate during sample or block processing. Audio I/O, DMA, thread synchronization and host integration remain responsibilities of the application.
 
-### Pré-requisitos
+The React code catalogue at the repository root is a separate source/documentation viewer, not the audio engine.
 
-- CMake 3.20 ou mais recente.
-- Compilador C++17 (MSVC, Clang ou GCC).
-- Acesso à internet na primeira configuração; o CMake baixa o JUCE 8.0.0 com `FetchContent`.
+### Conceptual signal flow
 
-### Build
+```mermaid
+flowchart LR
+    IN["Stereo input"] --> PRE["Pre-delay"]
+    PRE --> GRAIN["Granular memory<br/>Forward / reverse"]
+    GRAIN --> DIFF["All-pass diffusion"]
+    DIFF --> FDN["Modulated Hadamard FDN"]
+    FDN --> DEC["Stereo wet field"]
+    DEC --> MIX["Dry / wet"]
+    IN --> MIX
+    FDN --> FB["Damping / weak saturation<br/>Spectral feedback guard"]
+    FB --> FDN
+    MIX --> OUT["Stereo output"]
+```
 
-Na raiz do repositório:
+*Conceptual representation of the main late-field path; the implementation also contains an early-energy path, shimmer, ducking and profile-dependent routing.*
+
+The default balanced topology uses four independently modulated delay lines, a normalized 4×4 Hadamard matrix and an all-pass in each feedback line. Multiphase modulation and independent band-limited stochastic drift aim to create organic motion with less obvious periodic chorusing.
+
+Weak monotonic saturation and a multiband Spectral Feedback Guard provide complementary feedback containment. The guard is designed to preserve normal decays while controlling sustained spectral buildup in extreme settings.
+
+[Core implementation](src/dsp/cloud_grey_verb.cpp) · [Spectral Guard validation](src/docs/SPECTRAL_GUARD_AB_VALIDATION.md) · [Stochastic modulation study](src/docs/STOCHASTIC_FDN_MODULATION_VALIDATION.md)
+
+## Designed to scale
+
+The same source supports four compile-time configurations:
+
+| Profile | Grains | Diffusers | FDN | Loop all-pass / line | Shimmer default |
+| --- | ---: | ---: | --- | ---: | --- |
+| H5 Low CPU | 3 | 2 | 2×2 | 0 | Off |
+| H5 Balanced | 4 | 4 | 4×4 | 1 | Off |
+| H7 High Quality | 4 | 4 | 4×4 | 1 | On |
+| Desktop Studio | 6 | 4 | 4×4 | 1 | On |
+
+Select one of `CLOUD_GREY_PROFILE_H5_LOW_CPU`, `CLOUD_GREY_PROFILE_H5_BALANCED`, `CLOUD_GREY_PROFILE_H7_HIGH_QUALITY` or `CLOUD_GREY_PROFILE_DESKTOP_STUDIO`. Without an explicit macro the balanced profile is selected. Both WASM builds select Balanced with shimmer explicitly enabled; the plugin uses Desktop Studio.
+
+Embedded-oriented profiles are **not** evidence of physical MCU realtime performance. In particular, delay and pre-delay capacity can require substantially more memory than a basic STM32 board provides. Query the exact float count from `CloudGreyVerb::requiredMemoryFloats(sampleRate)` for the selected profile and sample rate before choosing a memory architecture. The later safety report records a Desktop Studio pool of 1,517,637 floats (about 5.79 MiB) at 48 kHz for one core; HQ and host buffers add further requirements.
+
+[STM32 integration guidance](src/docs/STM32H5_MIGRATION.md) · [Profile and tempo capacity](src/docs/MILESTONE_4_REALTIME_TRANSITIONS.md)
+
+No board-specific STM32 firmware, codec BSP, physical CPU benchmark or DMA qualification is included. The memory API and current source take precedence over older illustrative allocation examples in the documentation.
+
+## Measured, not just described
+
+Nimbus's development uses reproducible impulse responses, musical render comparisons, numerical stress tests and investigations of DSP edge cases.
+
+| Documented experiment | Reported evidence |
+| --- | --- |
+| **Factory voicing** | Ten presets × ten musical sources in a before/after tuning study; measured decay, gain and mono compatibility. [M3.2](src/docs/MILESTONE_3_2_MUSICAL_RETUNING.md) |
+| **FDN modulation** | Maximum measured inter-line modulation correlation reduced from 1.000 to ≤ 0.196; peak excursion from approximately 12.8 ms to 2.8 ms at maximum modulation depth. Reported RT60 change stayed within 2.4%. [Study](src/docs/STOCHASTIC_FDN_MODULATION_VALIDATION.md) |
+| **Spectral feedback** | Unity guard gains during the tested normal impulse decays; selective mid-band containment during sustained Freeze. [A/B/C study](src/docs/SPECTRAL_GUARD_AB_VALIDATION.md) |
+| **Granular continuity** | Four profiles tested across scan, reverse, texture and sample-rate combinations; sample vs block processing bit-exact in the covered cases. [Report](docs/granular-continuity/README.md) |
+| **DSP safety** | 15/15 CTest passes in the documented M6 run; twenty 60-second stress-tail combinations without invalid reads or isolated peaks under the defined test thresholds. [Audit](docs/dsp-safety/README.md) |
+| **Realtime memory discipline** | Zero C++ allocations in the documented block-processing and parameter-change test. [Evidence](docs/dsp-safety/circular-ctest.txt) |
+
+These observations belong to the revisions, stimuli and configurations in the linked reports, not a new test of the current HEAD. Automated metrics and host benchmarks do not establish subjective listening preference, DAW compatibility or physical embedded deadlines. The M6 report also records local toolchain blockers for JUCE and sanitizer runs; CI has separate Windows and Linux validation jobs.
+
+### Explore the reverb's impulse response
+
+The FDN analyzer compares 2×2 and 4×4 configurations under the same H5 Balanced setup and generates WAVs, per-preset reports and CSV measurements:
+
+```bash
+python src/dsp/run_fdn_ir_analysis.py
+```
+
+The default experiment uses 48 kHz, eight seconds per preset and a common external-buffer setting. Outputs appear in `build/fdn-ir/`, including `comparison.md`, `comparison.csv`, and individual renders under `fdn2/` and `fdn4/`. Use `--help` to select the preset, sample rate, duration or memory configuration.
+
+Metrics include broadband and band-specific decay, stereo correlation, mid/side energy, C80, early density, peak and guard activity.
+
+## Build and experiment
+
+```bash
+git clone https://github.com/ovelhaaa/GreyCloud.git
+cd GreyCloud
+```
+
+### 1. Native DSP tests
+
+Requires CMake 3.20+ and a C++17 compiler.
+
+```bash
+cmake -S src/dsp -B build/dsp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/dsp --parallel 4
+ctest --test-dir build/dsp --output-on-failure --parallel 2
+```
+
+On Windows, with g++ available, the existing `src/dsp/run_all_profiles.bat` provides an additional profile test runner. See the [DSP safety report](docs/dsp-safety/README.md) for sanitizer commands and before/after reproducibility tooling.
+
+### 2. Nimbus plugin
+
+CMake fetches JUCE 8.0.0 during first configuration. Use a supported C++17 toolchain and platform-specific JUCE dependencies.
 
 ```bash
 cmake -S vst -B vst/build -DCMAKE_BUILD_TYPE=Release
 cmake --build vst/build --config Release --parallel 4
+ctest --test-dir vst/build -C Release --output-on-failure
 ```
 
-Os artefatos ficam sob `vst/build/NimbusReverbPlugin_artefacts/Release/`. O formato AU só é gerado em macOS. O workflow `Build VST Plugins` compila, no Windows, o VST3 e o aplicativo Standalone e os publica como artefatos da execução.
+Build outputs are under `vst/build/NimbusReverbPlugin_artefacts/Release/` for the Release configuration. The [Build VST Plugins workflow](https://github.com/ovelhaaa/GreyCloud/actions/workflows/build-vst.yml) builds Windows VST3/Standalone and publishes artifacts from successful runs. AU is configured for macOS but not established by that Windows workflow. No versioned installer is currently provided.
 
-## WebAssembly
+### 3. WebAssembly
 
-### Pré-requisitos
-
-- Emscripten SDK ativo, com `emcc` no `PATH`.
-- Bash para executar os scripts.
-- Um servidor HTTP local, como o módulo `http.server` do Python.
-
-### Compilar e executar
+Activate the Emscripten SDK so `emcc` and `em++` are on PATH, then run:
 
 ```bash
 cd web_wasm
-./build.sh
-./build_live.sh
+bash build.sh
+bash build_live.sh
 python -m http.server 8080
 ```
 
-Abra uma das interfaces:
+Open `http://localhost:8080/index.html` for offline rendering or `http://localhost:8080/live.html` for AudioWorklet processing.
 
-- `http://localhost:8080/index.html` — renderização offline.
-- `http://localhost:8080/live.html` — processamento em tempo real com AudioWorklet.
+Both builds embed their WASM payload using `SINGLE_FILE=1`. The generated JavaScript modules are build outputs rather than committed source. GitHub Pages rebuilds them through its deployment workflow.
 
-As duas builds usam `SINGLE_FILE=1`: o payload WASM fica incorporado em `cloud_grey.js` e `cloud_grey_live.js`. Esses arquivos são gerados localmente ou pelo workflow de deploy e não são versionados.
+### 4. Integrate the portable engine
 
-AudioWorklet, microfone e Web MIDI exigem um contexto seguro (`localhost` ou HTTPS). Ao testar microfone/instrumento, use fones de ouvido para evitar realimentação acústica.
+Allocate the persistent buffer during initialization, not during the audio callback. Use the exact required size for the compiled profile. A minimal desktop-side integration pattern:
 
-## Catálogo de código e documentação
+```cpp
+#include "cloud_grey_verb.hpp"
+#include <vector>
 
-A aplicação React na raiz permite navegar, copiar e baixar os principais arquivos do core e ler a documentação no navegador. Ela não usa a API Gemini e não requer chave de API.
+constexpr float sampleRate = 48000.0f;
+CloudGreyVerb reverb;
+std::vector<float> memory;
 
-```bash
-npm install
-npm run dev
+void prepare() {
+    memory.resize(CloudGreyVerb::requiredMemoryFloats(sampleRate));
+    reverb.init(sampleRate, memory.data(), memory.size());
+    reverb.setParams(
+        CloudGreyVerb::getPreset(CloudGreyVerb::Preset::BassAmbientWash));
+}
+
+void process(float* left, float* right, size_t frames) {
+    reverb.processBlock(left, right, frames);
+}
 ```
 
-Outros comandos disponíveis:
+The memory must remain valid throughout processing. On embedded platforms, use appropriately placed preallocated storage rather than allocating in a realtime task. The host is responsible for synchronization, audio conversion and admission of safe runtime parameter changes.
 
-```bash
-npm run lint
-npm run build
-npm run preview
-```
+## Repository map
 
-## Testes do DSP
+| Location | Purpose |
+| --- | --- |
+| [src/dsp](src/dsp) | Portable engine, profile tests, IR and benchmark tools |
+| [vst](vst) | JUCE processor, plugin UI and host regression tests |
+| [web_wasm](web_wasm) | Live/offline WASM hosts and Emscripten wrapper |
+| [src/docs](src/docs) | DSP architecture, tuning and integration notes |
+| [docs/dsp-safety](docs/dsp-safety) | Reproduced safety defect, corrections and evidence |
+| [docs/granular-continuity](docs/granular-continuity) | Granular continuity investigation |
+| [tools](tools) | Reproducible comparison tooling |
+| [src](src) | React code/documentation catalogue |
 
-Os testes C++ cobrem ortogonalidade e conservação de energia da matriz FDN, abertura da cauda estéreo, limites do buffer externo, impulso/silêncio, entradas extremas, mudanças bruscas de parâmetros, NaN/Inf e os quatro perfis de compilação. No Windows, com `g++` disponível:
+The code catalogue can be run with `npm install` and `npm run dev` from the root; it does not require an AI API key. Other scripts include `npm run lint`, `npm run build` and `npm run preview`.
 
-```powershell
-cd src/dsp
-.\run_all_profiles.bat
-```
+## Direction
 
-Também existem programas de teste independentes para smoke test, abuse test e verificação A/B em `src/dsp/`.
+Further musical audition, host/DAW compatibility checks, refinement of the plugin and web workflow, and realistic memory/CPU qualification on embedded hardware are the next steps. Portability and acoustic character are developed together, rather than assuming a desktop algorithm will fit a microcontroller unchanged.
 
-### Comparativo de respostas ao impulso da FDN
+---
 
-A bancada de IR compila o mesmo perfil H5 Balanced duas vezes, alterando somente a ordem da FDN, e gera WAVs e métricas para todos os presets:
+**Nimbus / GreyCloud** is an independent audio DSP project by [Alexandre Lunelli da Silva](https://github.com/ovelhaaa), Brazil.
 
-```powershell
-python src/dsp/run_fdn_ir_analysis.py
-```
-
-Por padrão, a análise usa 48 kHz, oito segundos por preset e o mesmo buffer externo de três segundos-mono usado pelas interfaces WASM. Os artefatos ficam em `build/fdn-ir/`:
-
-- `comparison.md`: relatório comparativo com links para audição.
-- `comparison.csv`: valores 2×2, 4×4 e deltas em formato legível por máquina.
-- `fdn2/` e `fdn4/`: respostas ao impulso WAV float32 e métricas individuais.
-
-As medidas incluem RT60 broadband e por bandas, curva de cauda, correlação estéreo, energia lateral M/S, C80, densidade inicial, pico e atuação do Safety Guard. Use `--help` para selecionar preset, duração, sample rate, memória ou desativar a gravação dos WAVs.
-
-## Perfis do core
-
-| Macro | Grãos | Difusores | Ordem da FDN | All-pass por linha | Shimmer padrão |
-| --- | ---: | ---: | ---: | ---: | --- |
-| `CLOUD_GREY_PROFILE_H5_LOW_CPU` | 3 | 2 | 2×2 | 0 | Desativado |
-| `CLOUD_GREY_PROFILE_H5_BALANCED` | 4 | 4 | 4×4 | 1 | Desativado |
-| `CLOUD_GREY_PROFILE_H7_HIGH_QUALITY` | 4 | 4 | 4×4 | 1 | Ativado |
-| `CLOUD_GREY_PROFILE_DESKTOP_STUDIO` | 6 | 4 | 4×4 | 1 | Ativado |
-
-Sem uma macro explícita, o core usa `CLOUD_GREY_PROFILE_H5_BALANCED`. As builds WebAssembly usam esse perfil, mas ativam o shimmer explicitamente; o plugin usa `CLOUD_GREY_PROFILE_DESKTOP_STUDIO`. Apenas `H5_LOW_CPU` conserva a antiga malha ortogonal 2×2 para reduzir leituras, filtros e uso de memória.
-
-## Limitações conhecidas
-
-- Não há instalador nem release binária versionada no repositório; os artefatos são produzidos localmente ou pelo GitHub Actions.
-- A integração embarcada depende do firmware, layout de memória, codec e pipeline DMA de cada placa.
-- O modo ao vivo depende do suporte do navegador a AudioWorklet; Web MIDI e captura de áudio também dependem de permissões do navegador.
-
-## Documentação complementar
-
-- [Guia do modo AudioWorklet](web_wasm/AUDIOWORKLET.md)
-- [Build WebAssembly e renderização offline](web_wasm/README_WASM.md)
-- [Integração no STM32H5](src/docs/STM32H5_MIGRATION.md)
-- [Uso e testes de escuta do core](src/docs/CLOUD_GREY_VERB_CORE.md)
-- [Detalhes do plugin JUCE](vst/README.md)
-
-Este README resume o estado atual do código. Em caso de divergência com seções de roadmap nos documentos internos, considere o código e este status como referência mais recente.
+Built for musicians who enjoy exploring the space between reverb, delay and texture synthesis. Technical discussion, feedback and collaboration are welcome through [GitHub Issues](https://github.com/ovelhaaa/GreyCloud/issues).
